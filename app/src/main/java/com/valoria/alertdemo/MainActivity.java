@@ -1,7 +1,11 @@
 package com.valoria.alertdemo;
 
 import android.app.Activity;
+import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.media.AudioFormat;
 import android.media.AudioManager;
@@ -23,7 +27,6 @@ public class MainActivity extends Activity {
 
     private volatile boolean running = false;
     private AudioTrack track;
-    private Thread audioThread;
     private Vibrator vibrator;
 
     @Override
@@ -34,12 +37,8 @@ public class MainActivity extends Activity {
                 | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
-
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                        | View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        getWindow().setStatusBarColor(Color.parseColor("#B71C1C"));
+        getWindow().setNavigationBarColor(Color.parseColor("#0D0D0D"));
 
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
@@ -47,87 +46,65 @@ public class MainActivity extends Activity {
         }
 
         float d = getResources().getDisplayMetrics().density;
-        int pad = (int) (18 * d);
+        int pad = dp(d, 22);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#F2F2F2"));
+        root.setBackgroundColor(Color.parseColor("#0D0D0D"));
 
-        // ---------------- banner ----------------
-        LinearLayout banner = new LinearLayout(this);
-        banner.setOrientation(LinearLayout.HORIZONTAL);
-        banner.setGravity(Gravity.CENTER_VERTICAL);
-        banner.setBackgroundColor(Color.parseColor("#D32F2F"));
-        banner.setPadding(pad, (int) (20 * d), pad, (int) (20 * d));
+        // ---------- header ----------
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setGravity(Gravity.CENTER_HORIZONTAL);
+        header.setBackgroundColor(Color.parseColor("#C62828"));
+        header.setPadding(pad, dp(d, 30), pad, dp(d, 26));
 
-        TextView icon = new TextView(this);
-        icon.setText("\u26A0");
-        icon.setTextColor(Color.WHITE);
-        icon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(
+        WarnIcon icon = new WarnIcon(this);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(d, 76), dp(d, 68));
+        header.addView(icon, iconLp);
+
+        TextView title = new TextView(this);
+        title.setText("ЭКСТРЕННОЕ ОПОВЕЩЕНИЕ");
+        title.setTextColor(Color.WHITE);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        title.setLetterSpacing(0.06f);
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        iconLp.rightMargin = (int) (14 * d);
-        banner.addView(icon, iconLp);
+        titleLp.topMargin = dp(d, 16);
+        header.addView(title, titleLp);
 
-        TextView bannerText = new TextView(this);
-        bannerText.setText("ЭКСТРЕННОЕ ОПОВЕЩЕНИЕ");
-        bannerText.setTextColor(Color.WHITE);
-        bannerText.setTypeface(Typeface.DEFAULT_BOLD);
-        bannerText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        banner.addView(bannerText);
-
-        root.addView(banner, new LinearLayout.LayoutParams(
+        root.addView(header, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        // ---------------- body ----------------
+        // ---------- body ----------
         ScrollView scroll = new ScrollView(this);
         scroll.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        scroll.setPadding(pad, (int) (24 * d), pad, (int) (8 * d));
+        scroll.setFillViewport(true);
 
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-
-        TextView head = new TextView(this);
-        head.setText("Проверка системы оповещения населения");
-        head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
-        head.setTypeface(Typeface.DEFAULT_BOLD);
-        head.setTextColor(Color.parseColor("#111111"));
-        head.setLineSpacing(0, 1.22f);
-        body.addView(head, bottomMargin(d, 16));
-
-        body.addView(paragraph(
-                "Это демонстрационный экран. Настоящее оповещение приходит от оператора сотовой связи через Cell Broadcast, и обычное приложение не может его подделать.",
-                d), bottomMargin(d, 14));
-
-        body.addView(paragraph(
-                "Экран показывает, как выглядит и звучит тревога: полноэкранное предупреждение, прерывистая сирена и вибрация.",
-                d), bottomMargin(d, 14));
-
-        TextView meta = new TextView(this);
-        meta.setText("Источник: демонстрация\nУровень: тестовый\nКанал: Cell Broadcast (эмуляция)");
-        meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        meta.setTextColor(Color.parseColor("#777777"));
-        meta.setLineSpacing(0, 1.35f);
-        meta.setPadding(0, (int) (16 * d), 0, 0);
-        body.addView(meta);
-
+        TextView body = new TextView(this);
+        body.setText("ВНИМАНИЕ!\n\nПроверка системы оповещения населения.\n\nПросьба сохранять спокойствие и следовать указаниям экстренных служб.");
+        body.setTextColor(Color.parseColor("#F2F2F2"));
+        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        body.setLineSpacing(dp(d, 5), 1f);
+        body.setPadding(pad, dp(d, 30), pad, dp(d, 20));
         scroll.addView(body);
         root.addView(scroll);
 
-        // ---------------- footer ----------------
+        // ---------- footer ----------
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.VERTICAL);
-        footer.setBackgroundColor(Color.parseColor("#EAEAEA"));
-        footer.setPadding(pad, (int) (12 * d), pad, (int) (16 * d));
+        footer.setPadding(pad, 0, pad, dp(d, 14));
 
         Button ok = new Button(this);
         ok.setText("ОК");
         ok.setAllCaps(false);
-        ok.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        ok.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         ok.setTypeface(Typeface.DEFAULT_BOLD);
         ok.setTextColor(Color.WHITE);
-        ok.setBackgroundColor(Color.parseColor("#1565C0"));
+        ok.setBackgroundColor(Color.parseColor("#C62828"));
         ok.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -136,14 +113,14 @@ public class MainActivity extends Activity {
             }
         });
         footer.addView(ok, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, (int) (52 * d)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(d, 58)));
 
         TextView note = new TextView(this);
-        note.setText("Демонстрация. Не является настоящим экстренным оповещением.");
-        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        note.setTextColor(Color.parseColor("#8A8A8A"));
+        note.setText("демонстрация");
+        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        note.setTextColor(Color.parseColor("#555555"));
         note.setGravity(Gravity.CENTER);
-        note.setPadding(0, (int) (10 * d), 0, 0);
+        note.setPadding(0, dp(d, 10), 0, 0);
         footer.addView(note);
 
         root.addView(footer, new LinearLayout.LayoutParams(
@@ -155,40 +132,58 @@ public class MainActivity extends Activity {
         startVibration();
     }
 
-    private TextView paragraph(String text, float d) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        tv.setTextColor(Color.parseColor("#333333"));
-        tv.setLineSpacing(0, 1.45f);
-        return tv;
+    private int dp(float d, int v) {
+        return (int) (v * d);
     }
 
-    private LinearLayout.LayoutParams bottomMargin(float d, int dp) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = (int) (dp * d);
-        return lp;
+    // ---------- warning triangle ----------
+    static class WarnIcon extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+
+        WarnIcon(Context c) {
+            super(c);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth();
+            float h = getHeight();
+            float pad = w * 0.05f;
+            path.reset();
+            path.moveTo(w / 2f, pad);
+            path.lineTo(w - pad, h - pad);
+            path.lineTo(pad, h - pad);
+            path.close();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.WHITE);
+            canvas.drawPath(path, paint);
+
+            paint.setColor(Color.parseColor("#C62828"));
+            float bw = w * 0.065f;
+            canvas.drawRoundRect(w / 2f - bw, h * 0.33f, w / 2f + bw, h * 0.64f,
+                    bw, bw, paint);
+            canvas.drawCircle(w / 2f, h * 0.76f, w * 0.05f, paint);
+        }
     }
 
-    // ---------------- siren ----------------
-
+    // ---------- siren ----------
     private void startSiren() {
         running = true;
-        audioThread = new Thread(new Runnable() {
+        Thread t = new Thread(new Runnable() {
             @Override
             public void run() {
                 int sr = 44100;
                 int min = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO,
                         AudioFormat.ENCODING_PCM_16BIT);
                 int bufSize = Math.max(min, 4096);
-                AudioTrack t = null;
+                AudioTrack at;
                 try {
-                    t = new AudioTrack(AudioManager.STREAM_ALARM, sr,
+                    at = new AudioTrack(AudioManager.STREAM_ALARM, sr,
                             AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT,
                             bufSize, AudioTrack.MODE_STREAM);
-                    track = t;
-                    t.play();
+                    track = at;
+                    at.play();
                 } catch (Throwable e) {
                     return;
                 }
@@ -207,25 +202,19 @@ public class MainActivity extends Activity {
                         buf[i] = (short) (Math.sin(phase) * 9000);
                     }
                     try {
-                        t.write(buf, 0, buf.length);
+                        at.write(buf, 0, buf.length);
                     } catch (Throwable e) {
                         break;
                     }
                     written += buf.length;
                 }
 
-                try {
-                    t.stop();
-                } catch (Throwable ignored) {
-                }
-                try {
-                    t.release();
-                } catch (Throwable ignored) {
-                }
+                try { at.stop(); } catch (Throwable ignored) { }
+                try { at.release(); } catch (Throwable ignored) { }
                 track = null;
             }
         }, "siren");
-        audioThread.start();
+        t.start();
     }
 
     private void startVibration() {
